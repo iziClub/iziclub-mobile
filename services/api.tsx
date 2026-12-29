@@ -35,12 +35,22 @@ api.interceptors.request.use(
   }
 );
 
+/**
+ * Changement de mot de passe et suppression de compte : l'API répond 401 quand le
+ * mot de passe saisi est faux. La session reste valide, il ne faut pas la fermer.
+ */
+function isPasswordCheck(config?: { method?: string; url?: string }): boolean {
+  const method = config?.method?.toLowerCase();
+  const url = (config?.url ?? '').replace(/^\/+|\/+$/g, '');
+  return (method === 'patch' && url === 'me/password') || (method === 'delete' && url === 'me');
+}
+
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const status = error?.response?.status;
 
-    if (status === 401) {
+    if (status === 401 && !isPasswordCheck(error?.config)) {
       try {
         await tokenStorage.clearToken();
         await SecureStore.deleteItemAsync('user_data');
