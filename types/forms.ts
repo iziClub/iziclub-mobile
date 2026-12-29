@@ -1,3 +1,5 @@
+import type { RegistrationPayment } from "@/utils/payment";
+
 export interface FormQuestionOption {
   id: string;
   label: string;
@@ -45,6 +47,8 @@ export interface Submission {
   clubId?: string;
   clubName?: string;
   formName?: string;
+  /** Paiement de l'inscription une fois acceptée (F41 / F26) ; null tant qu'elle ne l'est pas. */
+  payment?: RegistrationPayment | null;
 }
 
 export interface SubmissionResponse {

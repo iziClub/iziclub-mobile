@@ -192,3 +192,8 @@ export const getParticipatingEvents = async (): Promise<MyParticipationsResponse
   const response = await api.get(`/events/my-participations`);
   return response.data;
 }
+
+/** Compte une vue de la page de l'événement (statistiques du club). Sans effet sur l'écran en cas d'échec. */
+export const recordEventView = (eventId: string): void => {
+  api.post(`/events/${eventId}/views`).catch(() => {});
+};

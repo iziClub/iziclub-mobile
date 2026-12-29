@@ -19,3 +19,13 @@ export const updateMyProfile = async (
   const response = await api.patch("/member/me", changes);
   return response.data.data;
 };
+
+/** Supprime définitivement le compte connecté. Le mot de passe est redemandé par l'API. */
+export const deleteMyAccount = async (password: string): Promise<void> => {
+  await api.delete("/me", { data: { password } });
+};
+
+/** Change le mot de passe du compte connecté. Le mot de passe actuel est redemandé par l'API. */
+export const changeMyPassword = async (currentPassword: string, password: string): Promise<void> => {
+  await api.patch("/me/password", { currentPassword, password });
+};

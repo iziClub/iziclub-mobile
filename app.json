@@ -43,7 +43,7 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "iziClub utilise l'appareil photo pour prendre en photo un justificatif à joindre à ton dossier.",
+          "cameraPermission": "iziClub utilise l'appareil photo pour scanner le QR code de présence d'un événement ou prendre en photo un justificatif à joindre à ton dossier.",
           "photosPermission": false,
           "microphonePermission": false
         }
@@ -62,6 +62,13 @@
           "imageWidth": 180,
           "resizeMode": "contain",
           "backgroundColor": "#EDF2F4"
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "iziClub utilise l'appareil photo pour scanner le QR code de présence d'un événement ou prendre en photo un justificatif à joindre à ton dossier.",
+          "recordAudioAndroid": false
         }
       ],
       "expo-secure-store",

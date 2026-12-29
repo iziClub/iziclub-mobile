@@ -9,6 +9,9 @@ import Icon from "@/components/ui/Icon";
 import IconButton from "@/components/ui/IconButton";
 import Card from "@/components/ui/Card";
 import Tag, { TagVariant } from "@/components/ui/Tag";
+import { Submission } from '@/types/forms';
+import { isPaymentDue } from '@/utils/payment';
+import { formatAmount } from '@/utils/price';
 
 export type InscriptionStatus = 'approved' | 'rejected' | 'needs_more_info' | 'submitted' | 'draft';
 // Type pour notre filtre de sélection ('all' inclus pour tout afficher)
@@ -17,7 +20,7 @@ type FilterStatus = 'all' | InscriptionStatus;
 export default function InscriptionsListScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [inscriptions, setInscriptions] = useState<any[]>([]);
+  const [inscriptions, setInscriptions] = useState<Submission[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   
   // 💡 État pour gérer le filtre sélectionné
@@ -130,7 +133,7 @@ export default function InscriptionsListScreen() {
       ) : (
         <ScrollView contentContainerStyle={styles.scrollContainer} showsVerticalScrollIndicator={false}>
           {filteredInscriptions.map((item) => {
-            const ui = getStatusStyle(item.status);
+            const ui = getStatusStyle(item.status as InscriptionStatus);
             return (
               <Card bordered padding={0} 
                 key={item.id} 
@@ -145,6 +148,8 @@ export default function InscriptionsListScreen() {
                     comment: item.requestedInfo, 
                     formId: item.formId,
                     formName: item.formName,
+                    clubId: item.clubId,
+                    payment: item.payment ? JSON.stringify(item.payment) : undefined,
                     answers: JSON.stringify(item.answers || []) 
                   }
                 })}>
@@ -159,11 +164,15 @@ export default function InscriptionsListScreen() {
                 <Text style={styles.dateText}>Demande envoyée le {formatDate(item.submittedAt)} à {formatTime(item.submittedAt)}</Text>
 
                 <View style={styles.footerRow}>
-                  <Tag label={getStatusLabel(item.status)} icon={ui.icon} variant={ui.variant} />
-                  
-                  {item.status === 'pending_info' && (
-                    <Text style={styles.actionRequiredText}>Action requise</Text>
-                  )}
+                  <Tag label={getStatusLabel(item.status as InscriptionStatus)} icon={ui.icon} variant={ui.variant} />
+
+                  {isPaymentDue(item) ? (
+                    <Text style={styles.actionRequiredText}>
+                      {item.payment?.amount != null ? `${formatAmount(item.payment.amount)} à payer` : 'Paiement à faire'}
+                    </Text>
+                  ) : item.status === 'approved' && item.payment?.status === 'paid' ? (
+                    <Text style={styles.finalizedText}>Payée, inscription finalisée</Text>
+                  ) : null}
                 </View>
               </Card>
             );
@@ -199,6 +208,7 @@ const styles = StyleSheet.create({
   statusBadge: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
   statusText: { fontSize: 12, fontFamily: Fonts.medium },
   actionRequiredText: { fontSize: 12, fontFamily: Fonts.medium, color: Colors.rouge },
+  finalizedText: { fontSize: 12, fontFamily: Fonts.medium, color: Colors.grisTexte },
   centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.fond },
   emptyContainer: { alignItems: 'center', marginTop: 80 },
   emptyText: { color: Colors.grisTexte, marginTop: 12, fontSize: 14, fontFamily: Fonts.regular, textAlign: 'center' }

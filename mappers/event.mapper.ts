@@ -10,7 +10,7 @@ export const mapEventToSearchItem = (
   const startDate = startDateValue ? new Date(startDateValue) : null;
   const resolvedSport = sportsById?.[event.sportId]?.name ?? null;
   const resolvedType = event.eventType || "event";
-  const resolvedPricing = event.price;
+  const resolvedPricing = event.price === null || event.price === undefined ? null : String(event.price);
   const resolvedImage = event.coverImagePath;
 
   return {

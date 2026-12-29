@@ -51,9 +51,8 @@ export default function ContactSection({ club }: { club: Club }) {
   const longitude = Number(club.profile?.address?.longitude);
   const hasCoords = Number.isFinite(latitude) && Number.isFinite(longitude);
 
-  const normalizedClubName = safeTrim(club.name).toLowerCase().replace(/\s+/g, "") || "club";
   const phoneNumber = safeTrim(club.profile?.phone) || "Numéro non renseigné";
-  const emailAddress = safeTrim(club.profile?.email) || `contact@${normalizedClubName}.com`;
+  const emailAddress = safeTrim(club.profile?.email);
   const instagramValue = safeTrim(club.profile?.socialLinks?.instagram);
   const facebookValue = safeTrim(club.profile?.socialLinks?.facebook);
   const linkedinValue = safeTrim(club.profile?.socialLinks?.linkedin);
@@ -160,10 +159,12 @@ export default function ContactSection({ club }: { club: Club }) {
           <Button icon="phone" label={phoneNumber} onPress={callPhone} fullWidth />
         </View>
 
-        <View style={styles.infoBlock}>
-          <Text style={styles.infoLabel}>Email</Text>
-          <Button icon="envelope" label={emailAddress} onPress={sendEmail} fullWidth />
-        </View>
+        {!!emailAddress && (
+          <View style={styles.infoBlock}>
+            <Text style={styles.infoLabel}>Email</Text>
+            <Button icon="envelope" label={emailAddress} onPress={sendEmail} fullWidth />
+          </View>
+        )}
 
         <View style={styles.infoBlock}>
           <Text style={styles.infoLabel}>Catégories</Text>

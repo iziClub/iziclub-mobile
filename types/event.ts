@@ -19,7 +19,8 @@ export interface Event {
   eventDate: string;
   startDate: string;
   endDate: string;
-  price: string;
+  /** Prix en euros ; l'API l'envoie en nombre ou en texte selon les routes. */
+  price: string | number;
   sportId: number;
   eventType: string;
   coverImagePath: string | null;
@@ -29,6 +30,8 @@ export interface Event {
   createdAt: string;
   updatedAt: string | null;
   partnerClubs: PartnerClub[];
+  /** Lien public à partager (F14) */
+  shareUrl?: string;
   isLiked?: boolean;
   isSaved?: boolean;
   isRegistered?: boolean;

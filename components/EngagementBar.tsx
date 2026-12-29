@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React, { useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -103,6 +103,13 @@ type Props = {
   initialParticipating?: boolean;
   initialLikeCount?: number;
   isLoggedIn?: boolean;
+  /**
+   * Événement payant : l'inscription passe par le paiement.
+   * Appelé à la place de l'inscription directe quand l'utilisateur appuie sur « Participer ».
+   */
+  onPaidParticipation?: () => void;
+  /** Prévenu quand la participation change (inscription ou désinscription). */
+  onParticipationChange?: (participating: boolean) => void;
 };
 
 export default function EngagementBar({
@@ -112,6 +119,8 @@ export default function EngagementBar({
   initialParticipating = false,
   initialLikeCount = 0,
   isLoggedIn = false,
+  onPaidParticipation,
+  onParticipationChange,
 }: Props) {
   const router = useRouter();
   const { state, toggleLike, toggleSave, toggleParticipation } = useEngagement(
@@ -125,6 +134,12 @@ export default function EngagementBar({
   );
 
   const isEvent = item.kind === "event";
+
+  useEffect(() => {
+    onParticipationChange?.(state.participating);
+    // Seul le changement de participation doit prévenir le parent.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.participating]);
 
   const promptLogin = () => {
     Alert.alert(
@@ -163,7 +178,9 @@ export default function EngagementBar({
       // Option de désinscription si déjà actif
       Alert.alert(
         "Retirer ma participation",
-        `Es-tu sûr·e de vouloir te désinscrire de "${item.name}" ?`,
+        onPaidParticipation
+          ? `Es-tu sûr·e de vouloir te désinscrire de "${item.name}" ? Ta participation est payée : la désinscription ne déclenche pas de remboursement automatique, contacte le club.`
+          : `Es-tu sûr·e de vouloir te désinscrire de "${item.name}" ?`,
         [
           { text: "Annuler", style: "cancel" },
           {
@@ -173,14 +190,18 @@ export default function EngagementBar({
           },
         ]
       );
+    } else if (onPaidParticipation) {
+      onPaidParticipation();
     } else {
       // Inscription
-      toggleParticipation();
-      Alert.alert(
-        "Participation confirmée 🎉",
-        `Tu es inscrit·e à "${item.name}" ! Retrouve ton dossier dans ton profil.`,
-        [{ text: "Super !", style: "default" }]
-      );
+      toggleParticipation().then((registered) => {
+        if (!registered) return;
+        Alert.alert(
+          "Participation confirmée 🎉",
+          `Tu es inscrit·e à "${item.name}" ! Retrouve ton dossier dans ton profil.`,
+          [{ text: "Super !", style: "default" }]
+        );
+      });
     }
   };
 

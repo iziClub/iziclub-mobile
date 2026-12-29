@@ -44,8 +44,17 @@ export const LocationProvider = ({ children }: { children: React.ReactNode }) =>
     }
   };
 
+  // Au lancement : on lit la position seulement si l'accès a déjà été accordé, sans rien demander.
   useEffect(() => {
-    requestLocation();
+    const bootstrapLocation = async () => {
+      try {
+        const { status: permissionStatus } = await Location.getForegroundPermissionsAsync();
+        if (permissionStatus === 'granted') await requestLocation();
+      } catch (error) {
+        console.error('Erreur initiale localisation :', error);
+      }
+    };
+    bootstrapLocation();
   }, []);
 
   return (

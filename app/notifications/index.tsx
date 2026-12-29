@@ -207,9 +207,8 @@ export default function InboxScreen() {
                 </View>
                 <View style={styles.actionsRow}>
                   <IconButton
-                    name="bookmark"
+                    name={isPinned ? "bookmark" : "bookmark-outline"}
                     variant="fantome"
-                    filled={isPinned}
                     color={isPinned ? Colors.noir : Colors.grisTexte}
                     accessibilityLabel={isPinned ? 'Désépingler' : 'Épingler'}
                     accessibilityState={{ selected: isPinned }}

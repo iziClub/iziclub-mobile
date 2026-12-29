@@ -1,4 +1,4 @@
-import { APP_SHARE_LINK } from "@/constants/links";
+import { APP_STORE_LINK as APP_SHARE_LINK } from "@/constants/links";
 import React, { useState } from "react";
 import {
   View,

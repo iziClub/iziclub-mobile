@@ -49,6 +49,8 @@ export interface ClubApi {
     profileImagePath: string | null;
   };
   createdAt: string;
+  /** Lien public à partager (F14) */
+  shareUrl?: string;
   distanceInKm?: number | null;
   isLiked?: boolean;
   isSaved?: boolean;
@@ -110,6 +112,8 @@ export interface Club {
   categories?: Category[];
   sessions?: Session[];
   status?: Status;
+  /** Lien public à partager (F14) */
+  shareUrl?: string;
 }
 
 export interface ClubsResponse {

@@ -50,6 +50,7 @@ export const mapApiClubToDetail = (apiClub: ClubDetailDTO) : Club => {
     },
     sport: apiClub.sport?.famille ?? apiClub.sport?.activite ?? null,
     distanceInKm: apiClub.distanceInKm ?? undefined,
+    shareUrl: apiClub.shareUrl,
     categories: apiClub.categories || [], // Ajout des catégories si disponibles, sinon un tableau vide
     sessions: apiClub.sessions || [], // Ajout des sessions si disponibles, sinon un tableau vide
     status: apiClub.status || {
