@@ -190,7 +190,7 @@ function EventDetailScreenContent() {
   const [participating, setParticipating] = useState(false);
   // Change après un paiement : la barre d'actions repart de l'état confirmé par l'API.
   const [engagementKey, setEngagementKey] = useState(0);
-  const { pay, paying } = useCheckout();
+  const { pay, paying, unavailable: paymentUnavailable } = useCheckout();
 
   useEffect(() => {
     const fetchClub = async () => {
@@ -299,6 +299,8 @@ function EventDetailScreenContent() {
   const paid = isPaid(event.price);
   // Un seul bouton principal par écran : payer, puis scanner sa présence, sinon partager.
   const mustPay = paid && !(isLoggedIn && participating);
+  // Un brouillon ou un événement archivé n'a pas de page publique à partager.
+  const shareable = event.isPublished !== false && event.isArchived !== true;
 
   return (
     <ScrollView style={styles.container}>
@@ -452,6 +454,7 @@ function EventDetailScreenContent() {
           icon="eur"
           size="l"
           loading={paying}
+          disabled={paymentUnavailable}
           style={styles.shareButton}
           onPress={payAndParticipate}
         />
@@ -467,7 +470,7 @@ function EventDetailScreenContent() {
         />
       )}
 
-      <Button
+      {shareable && <Button
         label="Partager"
         icon="share-social-outline"
         variant={mustPay || (isLoggedIn && participating) ? "secondaire" : "primaire"}
@@ -485,7 +488,7 @@ function EventDetailScreenContent() {
             link: eventShareLink(event.id, event.shareUrl),
           });
         }}
-      />
+      />}
 
       <Button
         label="Ajouter à l'agenda"

@@ -38,13 +38,13 @@ export default function CheckInOutcome({ state, onSeeEvent, onRetry, onLogin, on
           <Icon name="checkmark-circle" size={32} color={Colors.vertFonce} />
         </View>
         <Text style={styles.title}>
-          {result.alreadyCheckedIn ? "Présence déjà enregistrée" : "Présence enregistrée"}
+          {result.alreadyCheckedIn
+            ? `Présence déjà enregistrée à ${formatTime(result.checkedInAt)}`
+            : "Présence enregistrée"}
         </Text>
         <Text style={styles.message}>
           {result.eventName}
-          {"\n"}
-          {result.alreadyCheckedIn ? "Tu avais pointé à " : "Pointage à "}
-          {formatTime(result.checkedInAt)}
+          {result.alreadyCheckedIn ? "" : `\nPointage à ${formatTime(result.checkedInAt)}`}
         </Text>
         <Button label="Voir l'événement" size="l" fullWidth onPress={() => onSeeEvent(result.eventId)} />
         <Button label="Fermer" variant="tertiaire" fullWidth onPress={onClose} />

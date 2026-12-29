@@ -32,13 +32,14 @@ describe("erreurs de présence", () => {
     expect(checkInErrorKind(403, "E_NOT_PARTICIPATING")).toBe("notParticipating");
     expect(checkInErrorKind(409, "E_CHECK_IN_CLOSED")).toBe("closed");
     expect(checkInErrorKind(404, "E_INVALID_CHECK_IN_CODE")).toBe("invalid");
-    expect(checkInErrorKind(422)).toBe("invalid");
+    expect(checkInErrorKind(422)).toBe("unreadable");
+    expect(checkInErrorKind(429)).toBe("tooManyAttempts");
     expect(checkInErrorKind(500)).toBe("unknown");
     expect(checkInErrorKind(undefined)).toBe("unknown");
   });
 
   it("a un message pour chaque cas", () => {
-    for (const kind of ["invalid", "closed", "notParticipating", "unauthenticated", "unknown"] as const) {
+    for (const kind of ["invalid", "unreadable", "closed", "notParticipating", "tooManyAttempts", "unauthenticated", "unknown"] as const) {
       expect(CHECK_IN_ERROR_MESSAGES[kind].title).toBeTruthy();
       expect(CHECK_IN_ERROR_MESSAGES[kind].message).toBeTruthy();
     }

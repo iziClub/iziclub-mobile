@@ -44,7 +44,7 @@ export default function InscriptionDetailScreen() {
 
   // Paiement de l'inscription acceptée (F41), mis à jour dès que Stripe confirme (F26)
   const [payment, setPayment] = useState(() => parseRegistrationPayment(params.payment));
-  const { pay, paying } = useCheckout();
+  const { pay, paying, unavailable: paymentUnavailable } = useCheckout();
 
   const isDraftMode = status === 'draft';
   const isNeedsMoreInfo = status === 'needs_more_info';
@@ -475,7 +475,7 @@ export default function InscriptionDetailScreen() {
             <Text style={styles.paymentText}>
               {clubName} a accepté ta demande. Règle ta cotisation {payment.season}
               {payment.amount != null ? ` de ${formatAmount(payment.amount)}` : ''} pour finaliser ton inscription.
-              Le paiement est sécurisé par Stripe.
+              Le paiement est sécurisé par Stripe et apparaîtra au nom d'iziClub sur ton relevé.
             </Text>
             <Button
               label={payment.amount != null ? `S'inscrire et payer · ${formatAmount(payment.amount)}` : "S'inscrire et payer"}
@@ -483,9 +483,20 @@ export default function InscriptionDetailScreen() {
               size="l"
               fullWidth
               loading={paying}
-              disabled={!clubId}
+              disabled={!clubId || paymentUnavailable}
               onPress={handlePayment}
             />
+            {paymentUnavailable && (
+              <Text style={styles.paymentText}>
+                Ce club n'accepte pas encore le paiement en ligne. Contacte-le directement.
+              </Text>
+            )}
+          </View>
+        )}
+        {status === 'approved' && payment?.status === 'not_required' && (
+          <View style={styles.paymentCard}>
+            <Text style={styles.paymentTitle}>Inscription finalisée</Text>
+            <Text style={styles.paymentText}>{clubName} a accepté ta demande. Tu n'as rien à payer en ligne.</Text>
           </View>
         )}
         {status === 'approved' && payment?.status === 'paid' && (

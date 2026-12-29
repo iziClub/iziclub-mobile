@@ -15,7 +15,7 @@ export function useCheckIn() {
   const submit = useCallback(async (scanned: string) => {
     const token = extractCheckInToken(scanned);
     if (!token) {
-      setState({ step: "error", kind: "invalid" });
+      setState({ step: "error", kind: "unreadable" });
       return;
     }
     setState({ step: "loading" });

@@ -5,8 +5,8 @@ import { Colors } from "@/constants/colors";
 import { Checkout, getPayment } from "@/services/payments.service";
 import { CheckoutOutcome, checkoutErrorMessage, outcomeFromStatus } from "@/utils/payment";
 
-/** Stripe confirme en général en moins de deux secondes : on relance brièvement tant que c'est « en attente ». */
-const CONFIRMATION_RETRIES = 2;
+/** Stripe confirme en général en quelques secondes : on relance brièvement tant que c'est « en attente ». */
+const CONFIRMATION_RETRIES = 4;
 const CONFIRMATION_DELAY_MS = 1500;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -46,6 +46,8 @@ async function confirmPayment(paymentId: string): Promise<CheckoutOutcome> {
  */
 export function useCheckout() {
   const [paying, setPaying] = useState(false);
+  // Le club n'accepte pas (encore) le paiement en ligne : l'écran désactive son bouton.
+  const [unavailable, setUnavailable] = useState(false);
 
   const pay = useCallback(async (createCheckout: () => Promise<Checkout>): Promise<CheckoutOutcome | null> => {
     setPaying(true);
@@ -57,6 +59,7 @@ export function useCheckout() {
         const response = (error as { response?: { status?: number; data?: { code?: string } } })?.response;
         // Déjà payé (retour après un paiement confirmé entre-temps) : rien à ouvrir.
         if (response?.data?.code === "E_ALREADY_PAID") return "paid";
+        if (response?.data?.code === "E_CLUB_PAYMENTS_NOT_ENABLED") setUnavailable(true);
         Alert.alert("Paiement indisponible", checkoutErrorMessage(response?.status, response?.data?.code));
         return null;
       }
@@ -79,5 +82,5 @@ export function useCheckout() {
     }
   }, []);
 
-  return { pay, paying };
+  return { pay, paying, unavailable };
 }
