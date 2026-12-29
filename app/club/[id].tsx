@@ -1,6 +1,7 @@
 import { SafeAreaView } from "react-native-safe-area-context";
-import { APP_SHARE_LINK } from "@/constants/links";
-import { View, Text, Image, StyleSheet, ScrollView, ActivityIndicator, Share } from "react-native";
+import { clubShareLink } from "@/constants/links";
+import { shareLink } from "@/utils/share";
+import { View, Text, Image, StyleSheet, ScrollView, ActivityIndicator } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import ClubCalendar from "@/components/calendar";
@@ -10,7 +11,7 @@ import InformationSection from "@/components/club/informationSection";
 import MembershipSection from "@/components/club/Membership/MembershipSection"
 import HeaderClubDetails from "@/components/club/headerClubDetails";
 import SelectSection from "@/components/club/selectSection";
-import { getClubById, getGalleryImagesByClubId, getCategoryByClubId, getSessionsByClubId, getClubStatus } from "@/services/clubs.service";
+import { getClubById, getGalleryImagesByClubId, getCategoryByClubId, getSessionsByClubId, getClubStatus, recordClubView } from "@/services/clubs.service";
 import { mapApiClubToDetail } from "@/mappers/club.mapper";
 import { getEventsByClubId } from "@/services/events.service";
 import { Club } from "@/types/club";
@@ -32,6 +33,10 @@ function ClubDetailContent() {
     const [userData, setUserData] = useState<any>(null);
 
     const isLoggedIn = !!user;
+    useEffect(() => {
+        if (id) recordClubView(id);
+    }, [id]);
+
     useEffect(() => {
         const fetchClubData = async () => {
             if (!id) return;
@@ -136,21 +141,12 @@ function ClubDetailContent() {
       .map((tag) => `#${tag}`)
       .join(" ");
 
-    const shareImage = club.profile.profileImagePath || club.profile.bannerPath;
-
-    const shareMessage = `Regarde ce club !\n\n🏆 ${club.name}\n📍 ${club.city}\n${club.profile.slogan || club.profile.description || "Un club à découvrir sur iziclub."}\n\n${shareTags}\n\nDécouvre ce club sur iziclub : ${APP_SHARE_LINK}`;
-
-    const handleNativeShare = async () => {
-        try {
-            await Share.share({
-                message: shareMessage,
-                title: `Regarde ce club : ${club.name}`,
-                url: shareImage ?? undefined,
-            });
-        } catch (error) {
-            console.error("Erreur partage natif :", error);
-        }
-    };
+    const handleNativeShare = () =>
+        shareLink({
+            title: `Regarde ce club : ${club.name}`,
+            text: `Regarde ce club !\n\n🏆 ${club.name}\n📍 ${club.city}\n${club.profile.slogan || club.profile.description || "Un club à découvrir sur iziClub."}\n\n${shareTags}`,
+            link: clubShareLink(club.id, club.shareUrl),
+        });
 
     return (
         

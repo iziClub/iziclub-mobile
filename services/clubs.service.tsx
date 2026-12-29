@@ -172,3 +172,8 @@ export const getClubForm = async (clubId: string): Promise<{ message: string; da
   const response = await api.get(`/clubs/${clubId}/forms/active`);
   return response.data;
 }
+
+/** Compte une vue de la page du club (statistiques du club). Sans effet sur l'écran en cas d'échec. */
+export const recordClubView = (clubId: string): void => {
+  api.post(`/clubs/${clubId}/views`).catch(() => {});
+};
