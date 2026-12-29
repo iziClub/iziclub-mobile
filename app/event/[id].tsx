@@ -1,5 +1,9 @@
 import { SafeAreaView } from "react-native-safe-area-context";
-import { APP_SHARE_LINK } from "@/constants/links";
+import { eventShareLink } from "@/constants/links";
+import { shareLink } from "@/utils/share";
+import { formatAmount, formatPrice, isPaid, parsePrice } from "@/utils/price";
+import { useCheckout } from "@/hooks/useCheckout";
+import { createEventCheckout } from "@/services/payments.service";
 import React, { useEffect, useState } from "react";
 import {
   View,
@@ -10,14 +14,13 @@ import {
   Platform,
   ActivityIndicator,
   Linking,
-  Share,
   Pressable,
 } from "react-native";
-import { useRouter, useGlobalSearchParams } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import * as Calendar from "expo-calendar/legacy";
 import { Event } from "@/types/event";
 import { getClubById } from "@/services/clubs.service";
-import { getEventById, getEventsLikeCount, getEventStatus } from "@/services/events.service";
+import { getEventById, getEventsLikeCount, getEventStatus, recordEventView } from "@/services/events.service";
 import { Club } from "@/types/club";
 import { mapApiClubToDetail } from "@/mappers/club.mapper";
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
@@ -167,7 +170,7 @@ const openNavigation = (street: string, city: string) => {
 // Composant principal
 // -------------------
 function EventDetailScreenContent() {
-  const params = useGlobalSearchParams();
+  const params = useLocalSearchParams();
   const eventId = Array.isArray(params.id) ? params.id[0] : params.id;
   const [event, setEvent] = useState<Event | null>(null);
   const [resolvedSportName, setResolvedSportName] = useState<string | null>(null);
@@ -184,6 +187,10 @@ function EventDetailScreenContent() {
   };
   const [region, setRegion] = useState(regionFake);
   const [isMapReady, setIsMapReady] = useState(false);
+  const [participating, setParticipating] = useState(false);
+  // Change après un paiement : la barre d'actions repart de l'état confirmé par l'API.
+  const [engagementKey, setEngagementKey] = useState(0);
+  const { pay, paying } = useCheckout();
 
   useEffect(() => {
     const fetchClub = async () => {
@@ -200,6 +207,10 @@ function EventDetailScreenContent() {
 
     fetchClub();
   }, [event?.clubId]);
+
+  useEffect(() => {
+    if (eventId) recordEventView(eventId);
+  }, [eventId]);
 
   useEffect(() => {
     const fetchEvent = async () => {
@@ -219,6 +230,7 @@ function EventDetailScreenContent() {
           setResolvedSportName(sportDetails?.name || null);
 
           setEvent(eventData);
+          setParticipating(isLoggedIn ? (eventData.status?.isParticipating ?? false) : false);
           const newRegion = { ...regionFake };
           newRegion.latitude = Number(eventData?.address.latitude || 49.1191);
           newRegion.longitude = Number(eventData?.address.longitude || 6.1727);
@@ -232,6 +244,38 @@ function EventDetailScreenContent() {
 
     fetchEvent();
   }, [eventId, isLoggedIn]);
+
+  const promptLogin = () =>
+    Alert.alert("Connexion requise", "Connecte-toi ou crée un compte pour t'inscrire à cet événement.", [
+      { text: "Annuler", style: "cancel" },
+      { text: "Se connecter", onPress: () => router.push("/(auth)/login") },
+      { text: "Créer un compte", onPress: () => router.push("/(auth)/register") },
+    ]);
+
+  /** Événement payant (F41) : paiement Stripe, puis participation confirmée par l'API (F26). */
+  const payAndParticipate = async () => {
+    if (!event) return;
+    if (!isLoggedIn) {
+      promptLogin();
+      return;
+    }
+    const outcome = await pay(() => createEventCheckout(event.id));
+    if (outcome === "paid") {
+      const status = await getEventStatus(event.id).catch(() => null);
+      const confirmed = status?.isParticipating ?? true;
+      setEvent((current) => (current ? { ...current, status: { ...current.status, ...status, isParticipating: confirmed } } : current));
+      setParticipating(confirmed);
+      setEngagementKey((key) => key + 1);
+      Alert.alert("Paiement confirmé 🎉", `Tu es inscrit·e à "${event.name}". Retrouve l'événement dans ton profil.`);
+    } else if (outcome === "pending") {
+      Alert.alert(
+        "Paiement non finalisé",
+        "Ton inscription sera confirmée dès que le paiement sera validé. Tu peux reprendre le paiement à tout moment."
+      );
+    } else if (outcome === "failed") {
+      Alert.alert("Paiement refusé", "Le paiement n'a pas abouti. Aucun montant n'a été débité, tu peux réessayer.");
+    }
+  };
 
   if (!event) {
     return (
@@ -251,6 +295,10 @@ function EventDetailScreenContent() {
       </View>
     );
   }
+
+  const paid = isPaid(event.price);
+  // Un seul bouton principal par écran : payer, puis scanner sa présence, sinon partager.
+  const mustPay = paid && !(isLoggedIn && participating);
 
   return (
     <ScrollView style={styles.container}>
@@ -377,7 +425,7 @@ function EventDetailScreenContent() {
         {/* PRIX */}
         <View style={styles.infoRow}>
           <Icon name="eur" size={22} color={Colors.bleu} />
-          <Text style={styles.infoText}>{event.price ?? "Non précisé"}</Text>
+          <Text style={styles.infoText}>{formatPrice(event.price)}</Text>
         </View>
 
         <View style={styles.infoRow}>
@@ -387,35 +435,55 @@ function EventDetailScreenContent() {
       </View>
 
       <EngagementBar
+        key={engagementKey}
         item={{ id: event.id, kind: "event", name: event.name, imageUrl: event.coverImagePath || undefined }}
         initialLiked={isLoggedIn ? (event.status?.isLiked ?? false) : false}
         initialSaved={isLoggedIn ? (event.status?.isSaved ?? false) : false}
         initialParticipating={isLoggedIn ? (event.status?.isParticipating ?? false) : false}
         initialLikeCount={isLoggedIn ? (event.status?.countLikes ?? 0) : 0}
         isLoggedIn={isLoggedIn}
+        onPaidParticipation={paid ? payAndParticipate : undefined}
+        onParticipationChange={setParticipating}
       />
+
+      {mustPay && (
+        <Button
+          label={`S'inscrire et payer · ${formatAmount(parsePrice(event.price) ?? 0)}`}
+          icon="eur"
+          size="l"
+          loading={paying}
+          style={styles.shareButton}
+          onPress={payAndParticipate}
+        />
+      )}
+
+      {isLoggedIn && participating && (
+        <Button
+          label="Scanner ma présence"
+          icon="qr-code"
+          size="l"
+          style={styles.shareButton}
+          onPress={() => router.push("/check-in")}
+        />
+      )}
+
       <Button
         label="Partager"
         icon="share-social-outline"
+        variant={mustPay || (isLoggedIn && participating) ? "secondaire" : "primaire"}
         size="l"
-        style={styles.shareButton}
-        onPress={async () => {
+        style={mustPay || (isLoggedIn && participating) ? styles.secondaryButton : styles.shareButton}
+        onPress={() => {
           const tags = ["iziclub", "sport", event.eventType?.toLowerCase() || "event", event.address.city?.toLowerCase().replace(/\s+/g, "")]
             .filter(Boolean)
             .map((tag) => `#${tag}`)
             .join(" ");
 
-          const shareText = `Regarde cet événement !\n\n🎉 ${event.name}\n📍 ${event.address.city}\n🗓️ ${formatEventDate(event.eventDate)}\n⏰ ${formatEventTime(event.startDate)} - ${formatEventTime(event.endDate)}\n\n${event.description || "Un événement à découvrir sur iziclub."}\n\n${tags}\n\nDécouvre l'événement sur iziclub : ${APP_SHARE_LINK}`;
-
-          try {
-            await Share.share({
-              title: `Regarde cet événement : ${event.name}`,
-              message: shareText,
-              url: event.coverImagePath || undefined,
-            });
-          } catch (error) {
-            console.error("Erreur partage natif :", error);
-          }
+          shareLink({
+            title: `Regarde cet événement : ${event.name}`,
+            text: `Regarde cet événement !\n\n🎉 ${event.name}\n📍 ${event.address.city}\n🗓️ ${formatEventDate(event.eventDate)}\n⏰ ${formatEventTime(event.startDate)} - ${formatEventTime(event.endDate)}\n\n${event.description || "Un événement à découvrir sur iziClub."}\n\n${tags}`,
+            link: eventShareLink(event.id, event.shareUrl),
+          });
         }}
       />
 

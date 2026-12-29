@@ -14,8 +14,13 @@ import {
   getFormByFormId,
   addAnswersToSubmission,
   submitFormSubmission,
-  getUploadUrl
+  getUploadUrl,
+  getAllSubmissions
 } from '@/services/forms.service';
+import { createRegistrationCheckout } from '@/services/payments.service';
+import { useCheckout } from '@/hooks/useCheckout';
+import { parseRegistrationPayment } from '@/utils/payment';
+import { formatAmount } from '@/utils/price';
 import { Fonts } from "@/constants/theme";
 import Icon from "@/components/ui/Icon";
 import IconButton from "@/components/ui/IconButton";
@@ -34,6 +39,11 @@ export default function InscriptionDetailScreen() {
   const formName = params.formName as string;
   const formId = params.formId as string;
   const submittedAt = date ? new Date(date) : null;
+  const clubId = params.clubId as string | undefined;
+
+  // Paiement de l'inscription acceptée (F41), mis à jour dès que Stripe confirme (F26)
+  const [payment, setPayment] = useState(() => parseRegistrationPayment(params.payment));
+  const { pay, paying } = useCheckout();
 
   const isDraftMode = status === 'draft';
   const isNeedsMoreInfo = status === 'needs_more_info';
@@ -257,6 +267,30 @@ export default function InscriptionDetailScreen() {
     }
   };
 
+  const handlePayment = async () => {
+    if (!clubId) return;
+    const outcome = await pay(() => createRegistrationCheckout(clubId));
+    if (outcome === null) return;
+
+    // L'état de l'inscription fait foi : on le relit plutôt que de le déduire du paiement.
+    const refreshed = await getAllSubmissions()
+      .then((response) => response.data.submissions.find((s) => s.id === submissionId)?.payment ?? null)
+      .catch(() => null);
+    if (refreshed) setPayment(refreshed);
+
+    if (outcome === "paid" || refreshed?.status === "paid") {
+      if (!refreshed) setPayment((current) => (current ? { ...current, status: "paid", paidAt: new Date().toISOString() } : current));
+      Alert.alert("Paiement confirmé 🎉", `Ton inscription à ${clubName} est finalisée. Tu vas recevoir un e-mail de confirmation.`);
+    } else if (outcome === "pending") {
+      Alert.alert(
+        "Paiement non finalisé",
+        "Ton inscription sera finalisée dès que le paiement sera validé. Tu peux reprendre le paiement à tout moment."
+      );
+    } else {
+      Alert.alert("Paiement refusé", "Le paiement n'a pas abouti. Aucun montant n'a été débité, tu peux réessayer.");
+    }
+  };
+
   const handleDeleteInscription = () => {
     Alert.alert(
       "Supprimer la demande",
@@ -441,6 +475,37 @@ export default function InscriptionDetailScreen() {
           </View>
         </View>
 
+        {/* PAIEMENT DE L'INSCRIPTION ACCEPTÉE */}
+        {status === 'approved' && payment?.status === 'due' && (
+          <View style={styles.paymentCard}>
+            <Text style={styles.paymentTitle}>Finalise ton inscription</Text>
+            <Text style={styles.paymentText}>
+              {clubName} a accepté ta demande. Règle ta cotisation {payment.season}
+              {payment.amount != null ? ` de ${formatAmount(payment.amount)}` : ''} pour finaliser ton inscription.
+              Le paiement est sécurisé par Stripe.
+            </Text>
+            <Button
+              label={payment.amount != null ? `S'inscrire et payer · ${formatAmount(payment.amount)}` : "S'inscrire et payer"}
+              icon="eur"
+              size="l"
+              fullWidth
+              loading={paying}
+              disabled={!clubId}
+              onPress={handlePayment}
+            />
+          </View>
+        )}
+        {status === 'approved' && payment?.status === 'paid' && (
+          <View style={styles.paymentCard}>
+            <Text style={styles.paymentTitle}>Inscription finalisée</Text>
+            <Text style={styles.paymentText}>
+              Cotisation {payment.season}
+              {payment.amount != null ? ` de ${formatAmount(payment.amount)}` : ''} payée
+              {payment.paidAt ? ` le ${formatDate(new Date(payment.paidAt))}` : ''}.
+            </Text>
+          </View>
+        )}
+
         {/* NOTES DU CLUB (Uniquement hors mode brouillon) */}
         {!isDraftMode && (
           <View style={styles.section}>
@@ -573,6 +638,9 @@ const styles = StyleSheet.create({
   statusBannerText: { marginLeft: 16, flex: 1 },
   statusLabel: { fontSize: 16, fontFamily: Fonts.medium },
   statusSubtitle: { fontSize: 12, fontFamily: Fonts.regular, color: Colors.grisTexte, marginTop: 2 },
+  paymentCard: { backgroundColor: Colors.blanc, borderRadius: 16, padding: 16, gap: 12, marginBottom: 24 },
+  paymentTitle: { fontSize: 18, fontFamily: Fonts.titre, color: Colors.noir },
+  paymentText: { fontSize: 14, lineHeight: 20, fontFamily: Fonts.regular, color: Colors.grisTexte },
   section: { marginBottom: 24 },
   sectionTitle: { fontSize: 12, fontFamily: Fonts.medium, color: Colors.grisTexte, marginBottom: 12, textTransform: 'uppercase', letterSpacing: 1 },
   messageBubbleClub: { backgroundColor: Colors.blanc, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: Colors.grisClair },
