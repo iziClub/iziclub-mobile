@@ -59,7 +59,7 @@ describe("paiement (F41 / F26)", () => {
   });
 
   it("explique pourquoi le paiement ne s'ouvre pas", () => {
-    expect(checkoutErrorMessage(409, "E_CLUB_PAYMENTS_NOT_ENABLED")).toContain("pas encore activé");
+    expect(checkoutErrorMessage(409, "E_CLUB_PAYMENTS_NOT_ENABLED")).toContain("pas encore le paiement en ligne");
     expect(checkoutErrorMessage(403, "E_PAYMENT_FORBIDDEN")).toContain("acceptée");
     expect(checkoutErrorMessage(401)).toContain("Connecte-toi");
     expect(checkoutErrorMessage(undefined)).toContain("connexion");
@@ -76,5 +76,24 @@ describe("nouveau mot de passe (F4)", () => {
     expect(isValidNewPassword("NewPass1234")).toBe(false); // pas de caractère spécial
     expect(isValidNewPassword("NewPass123#")).toBe(false); // caractère refusé par l'API
     expect(isValidNewPassword("NéwPass123!")).toBe(false); // accent refusé par l'API
+  });
+});
+
+describe("messages et états ajoutés", () => {
+  const { checkoutErrorMessage, isRegistrationFinalized } = require("@/utils/payment");
+
+  it("a un message pour chaque refus de paiement connu", () => {
+    expect(checkoutErrorMessage(409, "E_CLUB_PAYMENTS_NOT_ENABLED")).toContain("paiement en ligne");
+    expect(checkoutErrorMessage(403, "E_PAYMENT_FORBIDDEN")).toContain("acceptée");
+    expect(checkoutErrorMessage(422, "E_NOT_PAYABLE")).toContain("tarif");
+    expect(checkoutErrorMessage(429)).toContain("Trop de tentatives");
+  });
+
+  it("finalise une inscription payée ou sans tarif", () => {
+    const payment = { season: "2026-2027", amount: null, paidAt: null };
+    expect(isRegistrationFinalized({ status: "approved", payment: { ...payment, status: "paid" } })).toBe(true);
+    expect(isRegistrationFinalized({ status: "approved", payment: { ...payment, status: "not_required" } })).toBe(true);
+    expect(isRegistrationFinalized({ status: "approved", payment: { ...payment, status: "due" } })).toBe(false);
+    expect(isRegistrationFinalized({ status: "pending", payment: null })).toBe(false);
   });
 });

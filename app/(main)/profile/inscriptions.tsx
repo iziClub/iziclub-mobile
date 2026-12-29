@@ -10,7 +10,7 @@ import IconButton from "@/components/ui/IconButton";
 import Card from "@/components/ui/Card";
 import Tag, { TagVariant } from "@/components/ui/Tag";
 import { Submission } from '@/types/forms';
-import { isPaymentDue } from '@/utils/payment';
+import { isPaymentDue, isRegistrationFinalized } from '@/utils/payment';
 import { formatAmount } from '@/utils/price';
 
 export type InscriptionStatus = 'approved' | 'rejected' | 'needs_more_info' | 'submitted' | 'draft';
@@ -170,8 +170,10 @@ export default function InscriptionsListScreen() {
                     <Text style={styles.actionRequiredText}>
                       {item.payment?.amount != null ? `${formatAmount(item.payment.amount)} à payer` : 'Paiement à faire'}
                     </Text>
-                  ) : item.status === 'approved' && item.payment?.status === 'paid' ? (
-                    <Text style={styles.finalizedText}>Payée, inscription finalisée</Text>
+                  ) : isRegistrationFinalized(item) ? (
+                    <Text style={styles.finalizedText}>
+                      {item.payment?.status === 'paid' ? 'Payée, inscription finalisée' : 'Inscription finalisée'}
+                    </Text>
                   ) : null}
                 </View>
               </Card>

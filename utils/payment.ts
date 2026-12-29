@@ -26,6 +26,14 @@ export function isPaymentDue(
   return submission?.status === "approved" && submission.payment?.status === "due";
 }
 
+/** Une inscription acceptée est finalisée quand elle est payée ou que le club n'a pas de tarif. */
+export function isRegistrationFinalized(
+  submission: { status?: string; payment?: RegistrationPayment | null } | null | undefined
+): boolean {
+  const paymentStatus = submission?.payment?.status;
+  return submission?.status === "approved" && (paymentStatus === "paid" || paymentStatus === "not_required");
+}
+
 /** Lit le paiement passé en paramètre de navigation (JSON), sans jamais lever d'erreur. */
 export function parseRegistrationPayment(raw: unknown): RegistrationPayment | null {
   if (typeof raw !== "string" || !raw) return null;
@@ -40,11 +48,13 @@ export function parseRegistrationPayment(raw: unknown): RegistrationPayment | nu
 /** Message affiché quand l'ouverture du paiement est refusée par l'API. */
 export function checkoutErrorMessage(status?: number, code?: string): string {
   if (code === "E_CLUB_PAYMENTS_NOT_ENABLED") {
-    return "Ce club n'a pas encore activé le paiement en ligne. Contacte le club pour régler directement.";
+    return "Ce club n'accepte pas encore le paiement en ligne. Contacte-le directement.";
   }
+  if (code === "E_NOT_PAYABLE") return "Ce club n'a pas de tarif à régler en ligne. Contacte-le directement.";
   if (code === "E_PAYMENT_FORBIDDEN" || status === 403) {
-    return "Ton inscription doit être acceptée par le club avant de pouvoir payer.";
+    return "Ta demande doit d'abord être acceptée par le club.";
   }
+  if (status === 429) return "Trop de tentatives. Réessaie dans une minute.";
   if (status === 401) return "Connecte-toi pour payer.";
   if (status === 404) return "Ce paiement n'est plus disponible.";
   if (status === 409 || status === 422) return "Ce paiement n'est pas disponible pour le moment.";
