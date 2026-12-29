@@ -32,6 +32,7 @@ import { Fonts } from "@/constants/theme";
 import Icon from "@/components/ui/Icon";
 import Button from "@/components/ui/Button";
 import Choice from "@/components/ui/Choice";
+import { parseAnswerValue } from "@/utils/formAnswers";
 
 type Props = {
   club: any;
@@ -53,7 +54,7 @@ export default function MembershipSection({ club, isLoggedIn, user }: Props) {
   const [hasResumedDraft, setHasResumedDraft] = useState<boolean>(false);
 
   // Transforme les réponses brutes de l'API (answers[]) en dictionnaire questionId -> valeur
-  const parseAnswersFromApi = (rawAnswers: any[] = []) => {
+  const parseAnswersFromApi = (rawAnswers: any[] = [], questions: any[] = []) => {
     const parsed: Record<string, any> = {};
     (rawAnswers || []).forEach((answer: any) => {
       if (!answer) return;
@@ -63,17 +64,16 @@ export default function MembershipSection({ club, isLoggedIn, user }: Props) {
           filePath: value,
           fileName: value.split("/").pop() || "Document existant",
         };
-      } else if (typeof value === "string" && value.includes(", ")) {
-        parsed[answer.questionId] = value.split(", ");
       } else {
-        parsed[answer.questionId] = value;
+        const question = questions.find((q: any) => q.id === answer.questionId);
+        parsed[answer.questionId] = parseAnswerValue(value, question);
       }
     });
     return parsed;
   };
 
   // Recherche un brouillon existant pour ce formulaire afin d'éviter à l'utilisateur de tout ressaisir
-  const checkForExistingDraft = async (formId: string) => {
+  const checkForExistingDraft = async (formId: string, questions: any[]) => {
     try {
       const response = await getAllSubmissions();
       const submissions = response.data.submissions;
@@ -82,7 +82,7 @@ export default function MembershipSection({ club, isLoggedIn, user }: Props) {
       );
       if (draft) {
         setActiveSubmissionId(draft.id);
-        setFormResponses(parseAnswersFromApi(draft.answers));
+        setFormResponses(parseAnswersFromApi(draft.answers, questions));
         setHasResumedDraft(true);
       }
     } catch (error) {
@@ -100,7 +100,7 @@ export default function MembershipSection({ club, isLoggedIn, user }: Props) {
         const formData = response?.data || response;
         if (formData && formData.questions) {
           setCurrentForm(formData);
-          await checkForExistingDraft(formData.id);
+          await checkForExistingDraft(formData.id, formData.questions);
         } else {
           setCurrentForm(null);
         }

@@ -11,6 +11,7 @@ import Icon from "@/components/ui/Icon";
 import IconButton from "@/components/ui/IconButton";
 import Input from "@/components/ui/Input";
 import Tag from "@/components/ui/Tag";
+import { useLocation } from "@/context/LocationContext";
 
 type ViewMode = "list" | "map";
 type Zone = { latitude: number; longitude: number; radius: number };
@@ -45,6 +46,20 @@ export default function SearchScreen() {
   useEffect(() => {
     if (view === "map") setViewMode("map");
   }, [view]);
+
+  // L'onglet reste monté : « Voir tout » doit réappliquer le filtre demandé.
+  useEffect(() => {
+    if (!tab) return;
+    setShowClubs(tab !== "Événements");
+    setShowEvents(tab !== "Clubs");
+  }, [tab]);
+
+  // La position n'est demandée que lorsqu'une fonction en a besoin : carte ou « Autour de moi ».
+  const { location, status: locationStatus, requestLocation } = useLocation();
+  const needsLocation = viewMode === "map" || useRadius;
+  useEffect(() => {
+    if (needsLocation && !location && locationStatus === "idle") requestLocation();
+  }, [needsLocation, location, locationStatus, requestLocation]);
 
   useEffect(() => {
     if (viewMode === "list") { setZone(null); setDrawerOpen(false); }

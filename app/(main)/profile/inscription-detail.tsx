@@ -26,6 +26,7 @@ import Icon from "@/components/ui/Icon";
 import IconButton from "@/components/ui/IconButton";
 import Button from "@/components/ui/Button";
 import Choice from "@/components/ui/Choice";
+import { parseAnswerValue, readableAnswer } from "@/utils/formAnswers";
 
 export default function InscriptionDetailScreen() {
   const router = useRouter();
@@ -82,10 +83,9 @@ export default function InscriptionDetailScreen() {
               filePath: ans.value,
               fileName: ans.value.split('/').pop() || "Document existant"
             };
-          } else if (String(ans.value).includes(', ')) {
-            localResponses[ans.questionId] = ans.value.split(', ');
           } else {
-            localResponses[ans.questionId] = ans.value;
+            const question = (formData?.questions ?? []).find((q: any) => normalizeId(q.id) === normalizeId(ans.questionId));
+            localResponses[ans.questionId] = parseAnswerValue(ans.value, question);
           }
         });
         setFormResponses(localResponses);
@@ -408,7 +408,7 @@ export default function InscriptionDetailScreen() {
     if (!formStructure || !formStructure.questions) {
       return {
         title: questionId || 'Question',
-        textValue: isDocument ? 'Fichier déposé' : String(rawValue)
+        textValue: isDocument ? 'Fichier déposé' : readableAnswer(rawValue)
       };
     }
 
@@ -423,14 +423,7 @@ export default function InscriptionDetailScreen() {
       return { title, textValue: 'Fichier déposé' };
     }
 
-    let textValue = '';
-    if (Array.isArray(rawValue)) {
-      textValue = rawValue.join(', ');
-    } else {
-      textValue = String(rawValue);
-    }
-
-    return { title, textValue };
+    return { title, textValue: readableAnswer(rawValue, question) };
   };
 
   return (
